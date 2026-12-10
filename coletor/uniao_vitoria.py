@@ -6,7 +6,7 @@ proposição; projetos de lei dos vereadores, pela consulta de projetos da legis
 """
 import html, re, time
 import requests
-from comum import extrair_locais, tipo_projeto, montar_cidade, resumir, sem_acento
+from comum import extrair_locais, tipo_projeto, tipo_requerimento, montar_cidade, resumir, sem_acento
 
 BASE = "https://www.legislador.com.br/LegisladorWEB.ASP"
 ID = 12
@@ -31,6 +31,9 @@ VEREADORES = [
     ("Manoel Messias Pereira dos Santos", ["manoel messias"], "PT"),  # aparece como autor; fora da composição atual
 ]
 FORA_DA_COMPOSICAO = {"Manoel Messias Pereira dos Santos"}
+MESA = {  # conforme a página Mesa Diretora do site da Câmara
+    "Professor Cordovan Neto": "Presidente da Câmara", "Waldir Luiz Cortellini": "Vice-Presidente",
+    "Marco Borracha Caus": "1º Secretário", "Protetora Guga": "2ª Secretária"}
 FICHA = "https://www.uniaodavitoria.pr.leg.br/processo-legislativo/vereadores"
 
 
@@ -68,8 +71,8 @@ def ler_proposicao(t):
 
 
 def coletar(s):
-    pedidos, projetos = [], []
-    for tp in (1, 3):
+    pedidos, projetos, reqs = [], [], []
+    for tp in (1, 2, 3):  # 1 indicação, 2 requerimento, 3 moção
         for ano in ANOS:
             nr, falhas = 1, 0
             while falhas < 6:
@@ -84,6 +87,9 @@ def coletar(s):
                         pedidos.append({"id": f"Indicação {nr}/{ano}", "numero": nr, "autores": autores(autor),
                                         "texto": resumir(corpo), "ruas": ruas, "bairros": bairros, "data": data,
                                         "sessao": "", "fonte": url})
+                    elif tp == 2:
+                        reqs.append({"id": f"Requerimento {nr}/{ano}", "numero": nr, "autores": autores(autor),
+                                     "texto": resumir(corpo, 260), "tipo": tipo_requerimento(corpo), "data": data, "fonte": url})
                     else:
                         projetos.append({"id": f"Moção {nr}/{ano}", "numero": nr, "autores": autores(autor),
                                          "sumula": resumir(corpo, 260), "tipo": "homenagem", "especie": "Moção",
@@ -110,15 +116,15 @@ def coletar(s):
                                      "data": "-".join(reversed(data.groups())) if data else None,
                                      "fonte": f"{BASE}?WCI=ProjetoTexto&ID={ID}&inEspecie={e}&nrProjeto={n}&aaProjeto={a}"})
                 n += 1
-    return pedidos, projetos
+    return pedidos, projetos, reqs
 
 
 def cidade(s):
-    pedidos, projetos = coletar(s)
+    pedidos, projetos, reqs = coletar(s)
     vers = [{"nome": n, "apelido": "não está na composição atual" if n in FORA_DA_COMPOSICAO else "", "partido": p,
-             "ficha": FICHA} for n, _, p in VEREADORES]
+             "cargo": MESA.get(n, ""), "ficha": FICHA} for n, _, p in VEREADORES]
     meta = {"id": "uva", "nome": "União da Vitória", "uf": "PR", "camara": "Câmara Municipal de União da Vitória",
             "camara_url": "https://www.uniaodavitoria.pr.leg.br", "cadeiras": 13,
             "fonte": "Sistema Legislador da Câmara (consulta de proposições e projetos), com o texto integral e o autor de cada documento.",
             "aviso_texto": "Texto resumido; o documento oficial traz a justificativa completa."}
-    return montar_cidade(meta, vers, pedidos, projetos)
+    return montar_cidade(meta, vers, pedidos, projetos, reqs)

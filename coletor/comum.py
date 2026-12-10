@@ -44,6 +44,20 @@ def tipo_projeto(texto):
     return "homenagem" if HOMENAGEM.search(texto or "") else "trabalho"
 
 
+INTERNO = re.compile(r"urg[êe]ncia|regime de urg|minuto de sil[êe]ncio|licen[çc]a|uso da tribuna|tribuna livre|sess[ãa]o solene|"
+                     r"sess[ãa]o especial|retirada|adiamento|arquivamento|desarquiv|vista|dispensa|inclus[ãa]o na ordem|"
+                     r"prorroga|comiss[ãa]o especial|audi[êe]ncia p[úu]blica", re.I)
+
+
+def tipo_requerimento(texto):
+    """Mesma régua nas duas cidades: homenagem, regra interna da Câmara ou pergunta/cobrança ao Executivo."""
+    if HOMENAGEM.search(texto or ""):
+        return "homenagem"
+    if INTERNO.search((texto or "")[:220]):
+        return "interno"
+    return "cobranca"
+
+
 def recorrencias(pedidos):
     cont = {}
     for p in pedidos:
@@ -58,6 +72,7 @@ def recorrencias(pedidos):
 
 VERBO = r"(?:indic\w*(?:-se)?|solicit\w*(?:-se)?|requer\w*|suger\w*|prop[õo]\w*)"
 FORMULAS = [
+    r"^(?:Nos termos regimentais|Na forma regimental|Na forma do Regimento Interno)(?:\s+e\s+no\s+exerc[íi]cio\s+da\s+fun[çc][ãa]o\s+legislativa)?,?\s*",
     r"^(?:O|A)\s+Vereador[a]?\s+(?:que\s+(?:esta|este)?\s*(?:abaixo\s+)?(?:subscreve|assina)|[^,]{3,60}?(?=\s+" + VERBO + r"\b))\s*,?\s*"
     r"(?:no uso de suas atribui[çc][õo]es[^,]*(?:,[^,]*Regimento[^,]*)?,\s*)?(?:vem[^,]*,\s*)?",
     r"^(?:Ao|À|A)\s+(?=(?:Excelent|Ilustr|Prefeito|Chefe|Poder|Executivo|Secretaria))",
@@ -82,14 +97,17 @@ def resumir(txt, n=320):
     return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + "…"
 
 
-def montar_cidade(meta, vereadores, pedidos, projetos):
+def montar_cidade(meta, vereadores, pedidos, projetos, requerimentos=None):
     """Calcula os totais de cada vereador com a mesma regra nas duas cidades."""
-    pedidos.sort(key=lambda p: (p["data"] or "", p["numero"]), reverse=True)
-    projetos.sort(key=lambda p: (p["data"] or "", p["numero"]), reverse=True)
+    requerimentos = requerimentos or []
+    for lst in (pedidos, projetos, requerimentos):
+        lst.sort(key=lambda p: (p["data"] or "", p["numero"]), reverse=True)
     for v in vereadores:
         meus = [p for p in projetos if v["nome"] in p["autores"]]
+        meus_req = [r for r in requerimentos if v["nome"] in r["autores"]]
         v["pedidos"] = sum(v["nome"] in p["autores"] for p in pedidos)
+        v["cobrancas"] = sum(r["tipo"] == "cobranca" for r in meus_req)
         v["projetos_trabalho"] = sum(p["tipo"] == "trabalho" for p in meus)
-        v["homenagens"] = sum(p["tipo"] == "homenagem" for p in meus)
+        v["homenagens"] = sum(p["tipo"] == "homenagem" for p in meus) + sum(r["tipo"] == "homenagem" for r in meus_req)
     return {**meta, "vereadores": vereadores, "pedidos": pedidos, "projetos": projetos,
-            "recorrentes": recorrencias(pedidos)}
+            "requerimentos": requerimentos, "recorrentes": recorrencias(pedidos)}

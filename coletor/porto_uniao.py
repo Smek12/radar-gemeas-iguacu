@@ -6,7 +6,7 @@ Os PDFs são listados pela API pública do WordPress do site (cmpu.sc.gov.br/wp-
 import io, re, time
 from pathlib import Path
 from pypdf import PdfReader
-from comum import extrair_locais, tipo_projeto, montar_cidade, resumir, sem_acento
+from comum import extrair_locais, tipo_projeto, tipo_requerimento, montar_cidade, resumir, sem_acento
 
 SITE = "https://cmpu.sc.gov.br"
 CACHE = Path(__file__).resolve().parent / "cache"
@@ -25,9 +25,12 @@ VEREADORES = [  # nome, apelido, página oficial, chaves que aparecem nas pautas
     ("Vanessa Witiuk Ferreira", "", "4801", ["vanessa", "witiuk"]),
     ("Walbert de Paula e Souza", "Dr. Walbert", "4800", ["walbert"]),
 ]
+MESA = {  # Mesa Diretora 2026, conforme o site da Câmara
+    "Sandro Luciano Calicoski": "Presidente da Câmara", "Miguel Von Guilsa": "Vice-Presidente",
+    "Luiz Alberto Pasqualin": "1º Secretário", "Fernando Batista Alves": "2º Secretário"}
 
 ITEM = re.compile(
-    r"^(Indica[çc][ãa]o|Projeto de (?:Lei|Resolu[çc][ãa]o|Decreto)(?:\s+[^\sn]\S*){0,2}|Mo[çc][ãa]o(?:\s+de\s+\S+)?)\s*"
+    r"^(Indica[çc][ãa]o|Requerimento|Projeto de (?:Lei|Resolu[çc][ãa]o|Decreto)(?:\s+[^\sn]\S*){0,2}|Mo[çc][ãa]o(?:\s+de\s+\S+)?)\s*"
     r"n[º°o.]*\s*0*(\d+)\s*/\s*(\d{4}),?\s*(?:de autoria|apresentad[ao]|oriund[ao])?\s*(.*?)"
     r"(?::|,?\s*com a (?:seguinte )?(?:ementa|s[úu]mula)\s*:?|,\s*(?=(?:para|ao|à)\s))\s*(.*)$", re.I | re.S)
 CABECALHO = re.compile(r"\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ ,]{6,}:.*$", re.S)
@@ -80,13 +83,14 @@ def ler_pauta(t, url, data_pub):
         m = ITEM.match(bloco)
         if not m or re.search(r"Executivo", m.group(4), re.I):
             continue
-        tipo = "I" if m.group(1)[:5].lower().startswith("indic") else "M" if m.group(1).lower().startswith("mo") else "P"
+        ini = sem_acento(m.group(1))
+        tipo = "I" if ini.startswith("indic") else "R" if ini.startswith("requer") else "M" if ini.startswith("mo") else "P"
         a = autores(m.group(4)) or autores(m.group(5)[:200])
         yield tipo, int(m.group(2)), int(m.group(3)), a, data, sessao, m.group(5).strip("\"“” ")
 
 
 def cidade(s):
-    vistos, pedidos, projetos = set(), [], []
+    vistos, pedidos, projetos, reqs = set(), [], [], []
     for url, pub in listar_pautas(s):
         fonte = url.replace(f"{SITE}/files/", "https://static5.cmpu.sc.gov.br/files/")
         try:
@@ -98,7 +102,10 @@ def cidade(s):
             if chave in vistos:
                 continue
             vistos.add(chave)
-            if tipo == "I":
+            if tipo == "R":
+                reqs.append({"id": f"Requerimento {num}/{ano}", "numero": num, "autores": aut or ["Mesa Diretora ou comissão"],
+                             "texto": resumir(txt, 260), "tipo": tipo_requerimento(txt), "data": data, "fonte": fonte})
+            elif tipo == "I":
                 ruas, bairros = extrair_locais(txt)
                 pedidos.append({"id": f"Indicação {num}/{ano}", "numero": num, "autores": aut, "texto": resumir(txt),
                                 "ruas": ruas, "bairros": bairros, "data": data, "sessao": sessao, "fonte": fonte})
@@ -107,9 +114,10 @@ def cidade(s):
                                  "autores": aut or ["Mesa Diretora ou comissão"], "sumula": resumir(txt, 260),
                                  "tipo": "homenagem" if tipo == "M" else tipo_projeto(txt),
                                  "especie": "Moção" if tipo == "M" else "Projeto de lei", "data": data, "fonte": fonte})
-    vers = [{"nome": n, "apelido": a, "partido": "", "ficha": f"{SITE}/vereadores/{i}/"} for n, a, i, _ in VEREADORES]
+    vers = [{"nome": n, "apelido": a, "partido": "", "cargo": MESA.get(n, ""), "ficha": f"{SITE}/vereadores/{i}/"}
+            for n, a, i, _ in VEREADORES]
     meta = {"id": "pu", "nome": "Porto União", "uf": "SC", "camara": "Câmara Municipal de Porto União",
             "camara_url": SITE, "cadeiras": 11,
             "fonte": "Pautas das sessões (Ordem do Dia) publicadas em PDF no site oficial da Câmara. As indicações e projetos aparecem nas pautas quando são lidos em plenário.",
             "aviso_texto": "Texto resumido a partir da pauta; o documento oficial traz a redação completa."}
-    return montar_cidade(meta, vers, pedidos, projetos)
+    return montar_cidade(meta, vers, pedidos, projetos, reqs)
