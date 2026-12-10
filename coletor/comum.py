@@ -56,10 +56,29 @@ def recorrencias(pedidos):
     return sorted(rec, key=lambda v: (-len(v["pedidos"]), v["rua"]))
 
 
+VERBO = r"(?:indic\w*(?:-se)?|solicit\w*(?:-se)?|requer\w*|suger\w*|prop[õo]\w*)"
+FORMULAS = [
+    r"^(?:O|A)\s+Vereador[a]?\s+(?:que\s+(?:esta|este)?\s*(?:abaixo\s+)?(?:subscreve|assina)|[^,]{3,60}?(?=\s+" + VERBO + r"\b))\s*,?\s*"
+    r"(?:no uso de suas atribui[çc][õo]es[^,]*(?:,[^,]*Regimento[^,]*)?,\s*)?(?:vem[^,]*,\s*)?",
+    r"^(?:Ao|À|A)\s+(?=(?:Excelent|Ilustr|Prefeito|Chefe|Poder|Executivo|Secretaria))",
+    r"^(?:Excelent[íi]ssimo|Ilustr[íi]ssimo)\s+Senhor\s+",
+    r"^(?:Prefeito\s+Municipal|Chefe\s+do\s+Poder\s+Executivo(?:\s+Municipal)?|Poder\s+Executivo(?:\s+Municipal)?|Executivo\s+Municipal)"
+    r"(?:\s+de\s+Uni[ãa]o\s+da\s+Vit[óo]ria)?\s*,?\s*",
+    r"^(?:com\s+c[óo]pia|com\s+encaminhamento)[^,]*?(?:,\s*|\s+(?=" + VERBO + r"))",
+    r"^(?:(?:por\s+meio|atrav[ée]s|junto|por\s+interm[ée]dio)\s+d[oa]s?\s+(?:setor|[óo]rg[ãa]o|secretaria|departamento)[^,]*,\s*)",
+    r"^" + VERBO + r"\s+(?:(?:ao|à|a|o)\s+(?=(?:Excelent|Ilustr|Prefeito|Chefe|Poder|Executivo))|,\s*|na forma regimental,?\s*)?",
+    r"^(?:para\s+)?que,?\s+",
+]
+
+
 def resumir(txt, n=320):
     t = re.sub(r"\s+", " ", txt or "").strip()
-    t = re.sub(r"^(?:Ao|À)\s+(?:Excelent[íi]ssimo|Ilustr[íi]ssimo)\s+Senhor\s+Prefeito\s+Municipal(?:\s+de\s+Uni[ãa]o da Vit[óo]ria)?,?\s*", "", t, flags=re.I)
-    t = re.sub(r"^Solicita-se ao Excelent[íi]ssimo Senhor Prefeito Municipal,?\s*(?:que,?\s*)?", "Pede ", t, flags=re.I)
+    t = re.sub(r"^Solicita-se ao Excelent[íi]ssimo Senhor Prefeito Municipal,?\s*(?:que,?\s*)?", "", t, flags=re.I)
+    for _ in range(3):
+        for f in FORMULAS:
+            t = re.sub(f, "", t, flags=re.I).strip(" ,")
+    if t:
+        t = t[0].upper() + t[1:]
     return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + "…"
 
 
