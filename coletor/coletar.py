@@ -73,7 +73,8 @@ def main():
     saida = {"titulo": "Radar das Gêmeas do Iguaçu", "atualizado_em": datetime.now().isoformat(timespec="minutes"),
              "amostra": False, "cidades": [novas[k] for k in ROBOS if k in novas]}
     SAIDA.write_text(json.dumps(saida, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    embutir()
+    # o site lê data.json direto; a cópia embutida no index.html só é atualizada com --embutir,
+    # assim o robô nunca disputa o index.html com quem está editando a página
 
 
 if __name__ == "__main__":
