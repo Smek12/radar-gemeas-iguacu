@@ -63,7 +63,13 @@ def texto_pdf(s, url):
     return "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(arq.read_bytes())).pages)
 
 
+TIMBRE = re.compile(  # cabeçalho/rodapé impresso em toda página do PDF (endereço da Câmara etc.)
+    r"^.*(?:ESTADO DE SANTA\s+CATARINA|C[ÂA]MARA MUNICIPAL DE PORTO UNI|Pra[çc]a\s+Herc\s*[íi]lio\s+Luz,?\s*s/n|"
+    r"www\.cmpu|secretariacmpu|Fone/Fax).*$", re.I | re.M)
+
+
 def ler_pauta(t, url, data_pub):
+    t = TIMBRE.sub("", t)
     d = re.search(r"Data:\s*(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})", t)
     data = f"{d.group(3)}-{int(d.group(2)):02d}-{int(d.group(1)):02d}" if d else data_pub
     ses = re.search(r"(\d+)\s*[ªa]\s*Sess[ãa]o\s+(Ordin[áa]ria|Extraordin[áa]ria)", t, re.I)
