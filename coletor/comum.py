@@ -44,9 +44,12 @@ def tipo_projeto(texto):
     return "homenagem" if HOMENAGEM.search(texto or "") else "trabalho"
 
 
-INTERNO = re.compile(r"urg[êe]ncia|regime de urg|minuto de sil[êe]ncio|licen[çc]a|uso da tribuna|tribuna livre|sess[ãa]o solene|"
-                     r"sess[ãa]o especial|retirada|adiamento|arquivamento|desarquiv|vista|dispensa|inclus[ãa]o na ordem|"
-                     r"prorroga|comiss[ãa]o especial|audi[êe]ncia p[úu]blica", re.I)
+INTERNO = re.compile(
+    r"urg[êe]ncia|minuto de sil[êe]ncio|uso da tribuna|tribuna livre|sess[ãa]o solene|sess[ãa]o especial|"
+    r"pedido de vistas?|retirada (?:de|da) pauta|retirada do projeto|adiamento d[ae] (?:vota|discuss|aprecia)|"
+    r"desarquiv|arquivamento d[oa] (?:projeto|proposi)|licen[çc]a (?:d[oa] vereador|para (?:tratar|o vereador))|"
+    r"dispensa d[ae] (?:parecer|interst[íi]cio|elabora[çc][ãa]o)|inclus[ãa]o na ordem do dia|"
+    r"prorroga[çc][ãa]o d[ao] (?:sess[ãa]o|prazo)|comiss[ãa]o (?:especial|parlamentar)", re.I)
 
 
 def tipo_requerimento(texto):
