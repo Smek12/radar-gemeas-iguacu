@@ -1,0 +1,76 @@
+"""Regras comuns às duas cidades: a mesma régua para todos os vereadores."""
+import re, unicodedata
+
+HOMENAGEM = re.compile(
+    r"denomina|d[áa] (?:o )?nome|anexa ao nome|t[íi]tulo de cidad[ãa]o|cidad[ãa]o honor[áa]rio|"
+    r"utilidade p[úu]blica|institui o dia|institui a semana|dia (?:municipal )?d[aoe]|calend[áa]rio oficial|"
+    r"patrim[ôo]nio cultural|homenage|comenda|medalha|voto de (?:louvor|pesar|congratula)|aplauso|"
+    r"congratula|pesar", re.I)
+
+_P = r"(?:[A-ZÀ-Ü0-9][\wÀ-ü'.\-]*|d[aeo]s?|e|von|van)"
+VIA = re.compile(r"\b(Rua|R\.|Avenida|Av\.|Travessa|Estrada|Rodovia|Alameda|Servid[ãa]o|Pra[çc]a|Viela|Largo)\s+(" + _P + r"(?:\s+" + _P + r"){0,6})")
+BAIRRO = re.compile(r"\b([Bb]airro|Loteamento|Distrito|Comunidade|[Cc]omunidade d[aoe]|Localidade|Conjunto|Jardim)\s+(" + _P + r"(?:\s+" + _P + r"){0,5})")
+CORTE = re.compile(r"\s+(?:n[º°o]\.?|nº|com|e|em|no|na|nas|nos|até|entre|esquina|próxim\w*|localizad\w*|neste|nesta|deste|desta|para|que|do|da)$", re.I)
+
+
+def sem_acento(s):
+    return "".join(c for c in unicodedata.normalize("NFD", s or "") if unicodedata.category(c) != "Mn").lower()
+
+
+def limpa(s):
+    s = re.sub(r"\s+", " ", s or "").strip(" -–:;,.\"“”")
+    for _ in range(3):
+        s = CORTE.sub("", s)
+    return s
+
+
+def extrair_locais(texto):
+    vias = set()
+    for m in VIA.finditer(texto or ""):
+        tipo = {"R.": "Rua", "Av.": "Avenida"}.get(m.group(1), m.group(1))
+        nome = limpa(m.group(2))
+        if nome and not re.fullmatch(r"\d+", nome):
+            vias.add(f"{tipo} {nome}")
+    bairros = set()
+    for m in BAIRRO.finditer(texto or ""):
+        tipo = m.group(1).split()[0].capitalize()
+        nome = limpa(m.group(2))
+        if nome:
+            bairros.add(f"{tipo} {nome}")
+    return sorted(vias), sorted(bairros)
+
+
+def tipo_projeto(texto):
+    return "homenagem" if HOMENAGEM.search(texto or "") else "trabalho"
+
+
+def recorrencias(pedidos):
+    cont = {}
+    for p in pedidos:
+        for rua in p["ruas"]:
+            item = cont.setdefault(sem_acento(rua), {"rua": rua, "pedidos": [], "datas": []})
+            item["pedidos"].append(p["id"]); item["datas"].append(p["data"])
+    rec = [v for v in cont.values() if len(v["pedidos"]) >= 2]
+    for v in rec:
+        v["datas"] = sorted(set(d for d in v["datas"] if d))
+    return sorted(rec, key=lambda v: (-len(v["pedidos"]), v["rua"]))
+
+
+def resumir(txt, n=320):
+    t = re.sub(r"\s+", " ", txt or "").strip()
+    t = re.sub(r"^(?:Ao|À)\s+(?:Excelent[íi]ssimo|Ilustr[íi]ssimo)\s+Senhor\s+Prefeito\s+Municipal(?:\s+de\s+Uni[ãa]o da Vit[óo]ria)?,?\s*", "", t, flags=re.I)
+    t = re.sub(r"^Solicita-se ao Excelent[íi]ssimo Senhor Prefeito Municipal,?\s*(?:que,?\s*)?", "Pede ", t, flags=re.I)
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + "…"
+
+
+def montar_cidade(meta, vereadores, pedidos, projetos):
+    """Calcula os totais de cada vereador com a mesma regra nas duas cidades."""
+    pedidos.sort(key=lambda p: (p["data"] or "", p["numero"]), reverse=True)
+    projetos.sort(key=lambda p: (p["data"] or "", p["numero"]), reverse=True)
+    for v in vereadores:
+        meus = [p for p in projetos if v["nome"] in p["autores"]]
+        v["pedidos"] = sum(v["nome"] in p["autores"] for p in pedidos)
+        v["projetos_trabalho"] = sum(p["tipo"] == "trabalho" for p in meus)
+        v["homenagens"] = sum(p["tipo"] == "homenagem" for p in meus)
+    return {**meta, "vereadores": vereadores, "pedidos": pedidos, "projetos": projetos,
+            "recorrentes": recorrencias(pedidos)}
