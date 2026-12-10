@@ -14,7 +14,7 @@ Este projeto segue o roteiro do manual "Como criar o Radar da sua cidade" (radar
 | `coletor/porto_uniao.py` | Robô de Porto União |
 | `coletor/uniao_vitoria.py` | Robô de União da Vitória |
 | `coletor/comum.py` | Regras iguais para as duas cidades (ruas, bairros, homenagem × trabalho) |
-| `.github/workflows/atualizar.yml` | Faz a coleta todo dia de madrugada |
+| `.github/workflows/atualizar.yml` | Faz a coleta duas vezes por dia, às 6h e às 18h |
 
 ## Passo 1 do manual original: de onde vêm os dados (testado em 10/12/2026)
 
